@@ -1,0 +1,49 @@
+# Kaggle pilot: tiny+base+w2v, batch 4, 1500 steps. Run with --steps 1500 and several --stop-at 250/500/... calls
+# (probe WER in between); the cosine alpha schedule is computed against `steps`, so chunking has no saw-tooth.
+models: [whisper-tiny.en, whisper-base.en, w2v-base-960h]
+weights: null
+length_s: 10.0
+snr_db: 20.0             # (v0.0.9) was 30.0. RESULTS_SNR_SWEEP.md (free rescale, no training): medium.en WER
+                         # clean->snr25->snr20->snr15 = 3.3->3.6(n.s.,p=0.488)->6.1->14.8 -- 25 dB is inert, 15 dB
+                         # is explicitly "very audible" (diagnostic only, not a shipping candidate). 20 dB is the
+                         # breakeven worth a REAL training run (not just a rescale) with a quality check this
+                         # time (eval --stoi). CHECK results/.../paired.md for the 20 dB point's own p-value
+                         # before treating "3.3->6.1" as a confirmed effect -- it was not reported in the sweep.
+crest_max: 3.0
+steps: 1500
+batch_size: 4
+alpha_frac: 0.2          # v0.0.6 regression (RESULTS_V006_COLAB.md): 0.1 at 3000 steps was WEAKER than 0.2 at
+                         # 1500 steps in the original pilot. 0.2 restores that empirically-good value; it is NOT
+                         # yet proven better in a clean (single-variable) ablation — see docs/PHASE2_NOTES.md.
+alpha_min_frac: 0.01
+momentum: 0.9
+ref_mode: transformed
+normalize_grads: true    # L1-normalise each (sample, model) gradient before accumulation
+rms_scale: true          # delta_eff = delta * rms(x)/rms_ref per clip: constant per-clip SNR (v0.0.6).
+                         # CONFOUNDED with the alpha_frac regression above (both changed between the two Colab
+                         # runs) -- unresolved; ablate with --rms-scale off before trusting either direction.
+ce_models: [whisper-tiny.en, whisper-base.en]   # (v0.0.7, adopted as default in v0.0.9) subset of `models`
+                         # to add a decoder (CE) loss term for -- only whisper-* entries have .ce_loss. The
+                         # representation probe showed whisper-medium.en's embeddings ARE disturbed (verdict
+                         # strong) but its WER barely moved at the OLD 30 dB budget even with CE on
+                         # (RESULTS_V007_COLAB.md: 3.3->3.1). RESULTS_SNR_SWEEP.md then showed that's a budget
+                         # problem, not (only) a loss-function one -- see snr_db above. ce_models/ce_weight are
+                         # UNCHANGED from the v0.0.7 CE run on purpose: this round changes ONLY snr_db, so the
+                         # result is a clean, single-variable read on "does lowering SNR fix transfer." Planned
+                         # NEXT, separate experiments (not this round): CE-on vs CE-off at this SAME new SNR
+                         # (we've never had an unconfounded read on CE's own marginal effect), and adding
+                         # whisper-small.en to `models`/`ce_models` (a free YAML edit, no code, independent of
+                         # the above).
+ce_weight: 1.0           # relative vote weight of EACH ce_model term (same scale as a `weights` entry)
+use_eot: true
+eot:
+  resample_srs: [8000, 11025, 16000, 22050]
+  gain: [0.6, 1.2]
+  noise_std: 0.0005
+  lowpass: [4000.0, 7500.0]
+  p_lowpass: 0.3
+seed: 0
+log_every: 10
+ckpt_every: 250
+n_train: 1000
+threads: null

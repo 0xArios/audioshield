@@ -1,0 +1,23 @@
+Metadata-Version: 2.4
+Name: audioshield
+Version: 0.0.10
+Summary: Adversarial audio perturbations: humans understand, ASR models don't
+License: Apache-2.0
+Requires-Python: >=3.10
+License-File: LICENSE
+Requires-Dist: numpy>=1.24
+Requires-Dist: scipy>=1.10
+Requires-Dist: soundfile>=0.12
+Requires-Dist: pyyaml>=6
+Provides-Extra: torch
+Requires-Dist: torch>=2.1; extra == "torch"
+Requires-Dist: torchaudio>=2.1; extra == "torch"
+Requires-Dist: openai-whisper; extra == "torch"
+Requires-Dist: transformers>=4.40; extra == "torch"
+Provides-Extra: quality
+Requires-Dist: pystoi; extra == "quality"
+Requires-Dist: pesq; extra == "quality"
+Provides-Extra: dev
+Requires-Dist: pytest>=7; extra == "dev"
+Requires-Dist: ruff; extra == "dev"
+Dynamic: license-file

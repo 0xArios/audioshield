@@ -1,0 +1,26 @@
+# CPU demo (Muse / laptop): tiny.en + wav2vec2-base, a few dozen steps. Plumbing + first signal, not a result.
+models: [whisper-tiny.en, w2v-base-960h]
+length_s: 10.0
+snr_db: 30.0
+crest_max: 3.0
+steps: 30
+batch_size: 1
+alpha_frac: 0.1
+alpha_min_frac: 0.01
+momentum: 0.9
+ref_mode: transformed     # ref = enc(T(x)) with the same EOT draw as the adv input ('clean' = old behaviour)
+normalize_grads: true    # L1-normalise each (sample, model) gradient before accumulation
+use_eot: true
+eot:
+  resample_srs: [8000, 11025, 16000, 22050]
+  gain: [0.6, 1.2]
+  noise_std: 0.0005
+  lowpass: [4000.0, 7500.0]
+  p_lowpass: 0.3
+seed: 0
+log_every: 2
+ckpt_every: 10
+n_train: 30
+ce_models: []
+ce_weight: 1.0
+threads: 1

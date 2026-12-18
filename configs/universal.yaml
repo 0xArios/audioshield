@@ -1,0 +1,26 @@
+# Universal delta training (Phase 2). Budget is defined at the MEDIAN train-clip RMS.
+models: [whisper-tiny.en, whisper-base.en, whisper-small.en, w2v-base-960h]
+weights: null            # equal
+length_s: 10.0
+snr_db: 30.0
+crest_max: 3.0           # peak cap = 3 x RMS budget (peaky bursts are more audible)
+steps: 3000
+batch_size: 4
+alpha_frac: 0.1
+alpha_min_frac: 0.01
+momentum: 0.9
+ref_mode: transformed     # ref = enc(T(x)) with the same EOT draw as the adv input ('clean' = old behaviour)
+normalize_grads: true    # L1-normalise each (sample, model) gradient before accumulation
+rms_scale: true          # delta_eff = delta * rms(x)/rms_ref per clip: constant per-clip SNR (v0.0.6)
+use_eot: true
+eot:
+  resample_srs: [8000, 11025, 16000, 22050]
+  gain: [0.6, 1.2]
+  noise_std: 0.0005
+  lowpass: [4000.0, 7500.0]
+  p_lowpass: 0.3
+seed: 0
+log_every: 10
+ckpt_every: 100
+n_train: 2000
+threads: null

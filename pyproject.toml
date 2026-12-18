@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audioshield"
+version = "0.0.10"
+description = "Adversarial audio perturbations: humans understand, ASR models don't"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["numpy>=1.24", "scipy>=1.10", "soundfile>=0.12", "pyyaml>=6"]
+
+[project.optional-dependencies]
+torch = ["torch>=2.1", "torchaudio>=2.1", "openai-whisper", "transformers>=4.40"]
+quality = ["pystoi", "pesq"]
+dev = ["pytest>=7", "ruff"]
+
+[project.scripts]
+audioshield = "audioshield.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["torch: needs torch/torchaudio (skipped if missing)"]
+
+[tool.ruff]
+line-length = 100

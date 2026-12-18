@@ -1,0 +1,26 @@
+# Audio Shield — default config (English first, v0.1)
+language: en
+sample_rate: 16000
+
+data:
+  librispeech_root: data/LibriSpeech
+  eval:  {subset: test-clean,      n: 200,  min_seconds: 1.5, max_seconds: 10, seed: 0}
+  train: {subset: train-clean-100, n: 2000, min_seconds: 1.5, max_seconds: 10, seed: 0}  # Phase 2
+  val:   {subset: dev-clean,       n: 200,  min_seconds: 1.5, max_seconds: 10, seed: 0}  # Phase 2
+
+models:
+  whitebox: [whisper-tiny.en, whisper-base.en, whisper-small.en, w2v-base-960h]
+  heldout_same_family: [whisper-medium.en, whisper-large-v3]
+  heldout_cross_family: [w2v-large-960h, hubert-large-ft]
+  heldout: [whisper-medium.en, whisper-large-v3, w2v-large-960h, hubert-large-ft]
+  b1_target: whisper-base.en
+
+attack:
+  eps_linf_default: 0.003
+  snr_sweep_db: [40, 35, 30, 25, 20]
+  pgd: {steps: 100, alpha_ratio: 2.5, momentum: 0.0}
+
+eval:
+  normalizer: auto      # whisper-en if openai-whisper is installed, else simple-en
+  n_boot: 1000
+  defenses: [none, pcm16, resample8k, mp3_128k, mp3_64k, lowpass4k, noise40]
