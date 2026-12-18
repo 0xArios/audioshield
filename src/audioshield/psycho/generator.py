@@ -35,7 +35,8 @@ class MaskGenerator(nn.Module):
             spec.angle() / 3.14159,
         ])[None]
         out = self.net(inp)[0]
-        raw = torch.complex(out[0], out[1])
-        # soft clamp to threshold: delta = thr * tanh(|raw|/thr) * phase(raw)
-        scale = thr * torch.tanh(raw.abs() / (thr + 1e-9)) / (raw.abs() + 1e-9)
-        return raw * scale
+        # per-component soft clamp; gradient at raw=0 is 1 (previous magnitude
+        # form had zero gradient at the zero-init output -> dead generator)
+        re_ = thr * torch.tanh(out[0] / (thr + 1e-9))
+        im_ = thr * torch.tanh(out[1] / (thr + 1e-9))
+        return torch.complex(re_, im_) / 1.41421
