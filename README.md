@@ -1,23 +1,57 @@
 # Audio Shield
 
-Adversarial perturbations that keep audio clear for humans but break ASR models (Whisper, wav2vec2, HuBERT).
-English first (v0.1); Arabic reuses the same pipeline in v0.2. Full plan: [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+Can audio stay clear to humans and break automatic transcription? Short answer: partly.
 
-## Status
+Audio Shield adds a perturbation constrained by a psychoacoustic masking budget — energy hidden
+where the ear can't hear it — optimised per clip against small ASR models. It works against
+Whisper tiny/base. It does nothing to large models: Gemini transcribed a protected clip
+perfectly, word for word. That limit is measured, not guessed, and the failures are documented
+alongside the successes in `docs/results/`.
+
+English first; Arabic is planned on the same pipeline. Full plan: [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md).
+
+## Protect a clip (the working route)
+
+```bash
+pip install -e ".[dev,torch]"
+python scripts/protect_cli.py input.wav -o protected.wav --margin 0.25
+```
+
+- `--margin` is the fraction of the masking threshold the perturbation may use:
+  `0.5` (-6 dB) is strongest, `0.25` (-12 dB) is the measured working point,
+  `0.125` (-18 dB) only breaks tiny.
+- Optimisation is per clip (80 PGD steps, ensemble Whisper tiny.en + base.en, maximising
+  transcription loss under `|delta(f,t)| <= margin * masking_threshold(f,t)`).
+  If `--text` is omitted, the clip is transcribed with base.en first.
+- On the reference clip at margin 0.25: delta RMS -12.8 dB relative to signal,
+  CE 0.07 -> 7.2 (tiny) and 0.06 -> 6.2 (base), both transcripts destroyed,
+  and a random perturbation under the same constraint leaves the transcript clean —
+  the effect comes from the optimisation, not the budget.
+
+## Honest scope
+
+- **Protects against:** small/mid ASR (Whisper tiny/base measured; wav2vec2 family in Phase 2).
+- **Does not protect against:** large models. Whisper medium.en stayed resistant at every
+  inaudible budget, and Gemini read a protected clip perfectly.
+- **Audibility binds.** Every budget strong enough to move large models was clearly audible
+  in listening tests. The masking constraint is what makes the small-model result usable.
+- A mask-conditioned generator (one network producing the perturbation for any clip) was
+  trained three times and did not generalise to held-out clips; per-clip optimisation is the
+  product. Reviving the generator would need distillation from per-clip solutions.
+
+## How we got here
 
 | Phase | What | State |
 |---|---|---|
 | 0 | repo, data manifests, eval harness (WER/CER/CI, defenses, caching), tests | done, tested |
-| 1 | baselines B0 (white noise), B1 (per-file PGD on Whisper) + SNR sweep | mini run on CPU done (see `docs/RESULTS_MINI_PHASE1.md`); full sweep on GPU pending |
-| 2 | universal delta (ensemble + EOT + hybrid SNR/L-inf projection) | v0.0.10: SNR20 training (see `docs/RESULTS_V009_COLAB.md`) destroyed white-box models (>100% WER) and cleared the Phase 2 bar on wav2vec2-large, but medium.en stayed resistant and audibility was never measured -- adds a listening-set/PESQ audibility gate (`docs/RUNBOOK_PHASE2.md` §H) to run BEFORE any further training (see `docs/RESULTS_PHASE2_SMOKE.md`); no WER signal yet (30 steps); real run pending, see `docs/RUNBOOK_PHASE2.md` |
+| 1 | baselines: white noise (no effect even at 20 dB), per-file PGD | done — PGD breaks its target, transfers weakly |
+| 2 | universal delta (one fixed perturbation, ensemble + EOT) | SNR20 destroyed small models (>100% WER) and wav2vec2-large, medium.en resistant, and clearly audible — fixed additive delta has no worthwhile tradeoff |
+| 3 | psychoacoustic masking budget, per-clip PGD | **working route** (above); random control clean at every margin |
 
-**Verified in CI-less sandbox (no GPU, no model hosts):** metrics, text normalisation, I/O, defenses
-(incl. MP3/Opus/AAC via ffmpeg), manifests, B0, and the whole `manifest -> attack -> eval` CLI with a
-fake ASR (27 tests).
-**Executed on real weights (CPU mini run):** `whisper_asr.py`, `ctc_asr.py`, `pgd.py`, `b1.py`.
-**Phase 2 code not yet run against real models:** `attacks/eot.py` (per-transform gradients), `encode()`, `attacks/universal.py`. Verify with `scripts/smoke_{encode,eot,universal}.py`. Notes: `docs/PHASE2_NOTES.md`.
+Reports for every run, including the dead ends (post-hoc gating, frequency-band surgery,
+feature/vocoder resynthesis, the generator): `docs/results/`.
 
-## Quickstart
+## Research CLI
 
 ```bash
 pip install -e ".[dev]"              # core + tests (CPU, no torch)
@@ -41,12 +75,10 @@ Condition syntax: `NAME[=AUDIO_DIR][@DEFENSE]`. Defenses chain with `+`:
 
 ## Design notes
 
-- **Budget is SNR-driven.** `--snr 30` derives a per-clip L-inf eps (`rms(x) * 10^(-snr/20)`); sign-gradient
-  attacks saturate the ball, so measured SNR ~ target (reported in `summary.md`). A fixed eps like 0.006
-  on typical speech is only ~20 dB SNR.
+- **Masking budget, not flat SNR.** A flat L2/L-inf ball ignores how hearing works; the
+  Phase 3 constraint is per frequency/time, from Bark bands with a spreading function.
 - **Float32 WAV everywhere.** No hidden int16 quantisation; `pcm16` is evaluated as an explicit defense.
-- **Fair B0.** Random +-eps (Rademacher) has the same RMS as saturated PGD, so B0 vs B1 is energy-matched.
-- **B1 target** defaults to the model's own clean transcript (`--target pseudo`), not the reference.
+- **Random controls.** Every claimed effect is checked against a random perturbation under
+  the same constraint; if the control does the same thing, the route is dead.
 - **Hallucination metric** = `ins_rate` (inserted words / reference words); Whisper emits wrong text, not silence.
-- **Resumable.** Transcripts are cached per (condition, model) in `results/<run>/hyps/`.
 - **Held-out is reported in two groups**: same-family (Whisper medium/large) and cross-family (wav2vec2-large, HuBERT-large).
