@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
-"""audioshield protect: python scripts/protect_cli.py in.wav -o out.wav --margin 0.25"""
-import argparse, json, sys
-import numpy as np
-import whisper
-from scipy.io import wavfile
-sys.path.insert(0, "src")
-from audioshield.psycho.protect import protect_clip
+"""Backward-compatible wrapper: delegates to scripts/audioshield_cli.py protect.
 
-p = argparse.ArgumentParser()
-p.add_argument("input"); p.add_argument("-o", "--output", required=True)
-p.add_argument("--margin", type=float, default=0.25)
-p.add_argument("--steps", type=int, default=80)
-p.add_argument("--text", default=None)
-a = p.parse_args()
-x = whisper.load_audio(a.input)
-y, stats = protect_clip(x, text=a.text, margin=a.margin, steps=a.steps)
-y = y / max(1e-9, np.max(np.abs(y))) * 0.9
-wavfile.write(a.output, 16000, (y * 32767).astype(np.int16))
-print(json.dumps(stats, indent=1, ensure_ascii=False))
+    python scripts/protect_cli.py in.wav -o out.wav --margin 0.25
+
+Kept so existing invocations keep working. The previous behaviour of this
+script (peak-normalizing to 0.9, int16 output at 16 kHz, no device option,
+no chunking) was a defect set; it now delegates to the unified CLI, which
+preserves the amplitude scale, writes float32 WAV, resolves
+--device auto/cpu/cuda, chunks long audio, and prints final-file metrics
+JSON (previously it printed protect_clip stats JSON).
+"""
+import sys
+from pathlib import Path
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+import audioshield_cli
+
+
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    return audioshield_cli.main(["protect", *list(argv)])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

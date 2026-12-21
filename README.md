@@ -14,7 +14,8 @@ English first; Arabic is planned on the same pipeline. Full plan: [`docs/PROJECT
 
 ```bash
 pip install -e ".[dev,torch]"
-python scripts/protect_cli.py input.wav -o protected.wav --margin 0.25
+python scripts/audioshield_cli.py protect input.wav -o protected.wav --margin 0.25 --device auto
+python scripts/protect_cli.py input.wav -o protected.wav --margin 0.25   # compatible wrapper, same subcommand
 ```
 
 - `--margin` is the fraction of the masking threshold the perturbation may use:
@@ -23,6 +24,26 @@ python scripts/protect_cli.py input.wav -o protected.wav --margin 0.25
 - Optimisation is per clip (80 PGD steps, ensemble Whisper tiny.en + base.en, maximising
   transcription loss under `|delta(f,t)| <= margin * masking_threshold(f,t)`).
   If `--text` is omitted, the clip is transcribed with base.en first.
+- No normalization: the input amplitude scale is preserved (no peak/loudness gain,
+  no int16 quantization); output is float32 WAV. `protect_clip` works on mono
+  16 kHz internally, so channels are mixed to mono and audio is resampled to
+  16 kHz when needed (neither rescales amplitude) — output is always mono
+  16 kHz with exactly the converted input's frame count. Long audio is chunked
+  (`--chunk-seconds 30 --overlap-seconds 1`, cross-faded, exact-length stitch).
+  `--device auto` picks CUDA when available else CPU; explicit `--device cuda`
+  without CUDA is an error. After writing, final-file metrics (duration, peak,
+  RMS, clipping, delta/SNR vs the original) are re-read from the output file
+  and printed as JSON.
+
+Transcribe locally and suggest redaction spans from the word timestamps
+(suggest uses `scripts/redact.py`'s detection and span format):
+
+```bash
+python scripts/audioshield_cli.py transcribe input.wav --model base.en --device auto -o transcript.json
+python scripts/audioshield_cli.py suggest transcript.json --term SECRET   # or --terms terms.txt
+python scripts/audioshield_cli.py transcribe input.wav --suggest --term SECRET  # one-step equivalent
+python scripts/audioshield_cli.py measure clean.wav protected.wav          # final-file metrics for two files
+```
 - On the reference clip at margin 0.25: delta RMS -12.8 dB relative to signal,
   CE 0.07 -> 7.2 (tiny) and 0.06 -> 6.2 (base), both transcripts destroyed,
   and a random perturbation under the same constraint leaves the transcript clean —
