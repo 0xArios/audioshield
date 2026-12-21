@@ -43,11 +43,23 @@ python scripts/audioshield_cli.py transcribe input.wav --model base.en --device 
 python scripts/audioshield_cli.py suggest transcript.json --term SECRET   # or --terms terms.txt
 python scripts/audioshield_cli.py transcribe input.wav --suggest --term SECRET  # one-step equivalent
 python scripts/audioshield_cli.py measure clean.wav protected.wav          # final-file metrics for two files
+python scripts/audioshield_cli.py redact review transcript.json            # reviewed interval redaction
+python scripts/audioshield_cli.py redact apply in.wav spans.json -o out.wav
+python scripts/audioshield_cli.py facts transcript.json --fact name=term   # key-fact recall
+python scripts/audioshield_cli.py kill-decide results.json                 # 12-clip kill-test decision
 ```
 - On the reference clip at margin 0.25: delta RMS -12.8 dB relative to signal,
   CE 0.07 -> 7.2 (tiny) and 0.06 -> 6.2 (base), both transcripts destroyed,
   and a random perturbation under the same constraint leaves the transcript clean —
   the effect comes from the optimisation, not the budget.
+
+## Pivot (2026-12-21)
+
+Reviewed interval redaction is the working privacy mechanism: Gemini transcribed a
+protected clip perfectly, but could not recover a redacted middle section. The CLI
+above is the functional tool (protect/transcribe/suggest/measure/redact/facts/
+kill-decide; full suite 174/174). Adversarial masking stays an experiment against
+small/mid ASR only — not confidentiality, not large-model resistance.
 
 ## Honest scope
 
